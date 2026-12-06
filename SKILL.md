@@ -126,7 +126,8 @@ default style, no configuration) are needed.
 0. **Requirements first.** Write the story and its verifiable acceptance criteria before any code (the stories are the
    [fd-plan](https://github.com/flying-dice/fd-plan-skill) kind; a module repository keeps them at the head of each
    `.feature`). Each performance criterion names its reference: "at most 1.5x `<reference>`". A decision that is the
-   owner's to make (a convention, a gate) goes to Jira as a NEOC Decision issue, not into the code.
+   module owner's to make (a convention, a gate) is asked of them and recorded with the module's requirements, not
+   settled silently in the code.
 1. **Features before code.** Add or change the scenario in `features/` for each criterion, from the module developer's
    side (fd-build's executable specs). Run `kit spec --no-bench` and see it fail. [Writing the features](references/spec.md)
 2. **Record baselines** before touching code: `kit units -- --save-baseline=before`, and for each operation the change

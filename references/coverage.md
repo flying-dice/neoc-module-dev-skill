@@ -34,4 +34,5 @@ simd_json holds both at 100% (79 of 79 lines through the features).
   representation, or use `neoc_module::serde`, whose visitors are NeoC's.
 - A format's null is `mlua_ir::Null`. A hand-written `Shape` for a constant ran only when the schema was built, which
   the shipped library never does, so its lines stayed uncovered by features; `mlua_ir::Null` closed that gap.
+- Error paths count like any other: a raise for wrong usage and a returned `nil, err` each need a scenario.
 - The kit lists the missed lines with their source, from the per-instantiation view: start there.

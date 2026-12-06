@@ -4,18 +4,25 @@ The `neoc-module-dev` agent skill.
 
 
 An agent skill for working on neoc native modules: the `neoc-vnd-*` repositories that put a Luau API on a
-Rust crate and ship it as a library neoc loads with `require`. It tells an agent how to
+Rust crate and ship it as a library neoc requires through a Luau alias (`.luaurc`), granted by the library's name.
+This branch (`lute`) describes the process for neoc v0.3.0; `main` describes v0.2.0. It tells an agent how to
+
+- name, require and grant a module under Luau's require-by-string (never `@neoc`, `@lute`, `@std`, `@batteries`;
+  `--allow <name>` or `NEOC_ALLOW`; a grant trusts everything the module can do);
+- follow neoc's error model (wrong usage raises with Luau's wording, bad content returns a typed `nil, err`),
+  `buffer` for binary data and one Lute-style `.luau` definition file per module;
+- change a module requirements first, features before code, and review it with fd-review before asking anyone;
 
 - keep a module repository to what is its own, taking everything modules share from NeoC (`neoc-module`,
   `neoc-module-spec`, the kit, the reusable workflows), as the kit's `doctor --strict` DRY rules enforce;
 - pin one NeoC version across the module kit image, the `neoc-module` and `neoc-module-spec` dependencies and NeoC's
   reusable workflows;
 - lay out and write the module from the template: an mlua-ir API behind `neoc_module::module!` (so the luau-lsp
-  declarations are generated and checked) over code that builds and walks values on the raw Lua stack;
+  definitions are generated and checked) over code that builds and walks values on the raw Lua stack;
 - specify the module as user stories in Gherkin, run by cucumber-rs against the built library as a black box;
 - hold two coverage gates at 100% of lines, one through the features and one through unit tests;
 - stay performance-conscious at two levels with the neoc module kit: gungraun unit benches of the module's own
-  functions, and the bench and per-function profile of the shipped library in neoc against OpenResty, each with
+  functions, and the bench and per-function profile of the shipped library in neoc against its references (a release build of Lute, OpenResty, Go for information), each with
   baselines to compare before and after a change;
 - wire CI and releases through NeoC's reusable workflows;
 - keep the skill itself current as processes change and findings come in.

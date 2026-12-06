@@ -31,7 +31,7 @@ The set simd_json has, as a starting point for any module:
 | `sizes.feature` | documents from 4 KB to 5 MB, each holding every kind of value, come back the same |
 
 Three more run for every module and are not in the repository: neoc-module-spec renders `require.feature` (load it
-once installed and granted; refused otherwise), `types.feature` (every export declared, every declaration exported)
+through an alias once granted by the library's name, with `--allow` and through `NEOC_ALLOW`; refused otherwise), `types.feature` (every export declared, every declaration exported)
 and, with the kit's bench report, `performance.feature` (`@kit`: one outline per `[[reference]]`, bounded by
 `max_ratio`). A module file of the same name is refused, and `kit doctor --strict` refuses a module feature that uses
 their steps.
@@ -39,8 +39,12 @@ their steps.
 - One behaviour per scenario, named by what it means: "An empty array stays an array, and an empty object an object".
 - Concrete Luau and the module's real output in the steps: `When I encode { "build", "release", 3 }`,
   `Then I get the JSON ["build","release",3]`.
-- Specify the contract a script sees: the value, `nil` and an error for content (check its message), a raise for a
-  wrong argument, sentinels such as `simd_json.null`.
+- Specify the contract a script sees: the value, `nil` and an error for content (check its message), a raise for
+  wrong usage (the string `invalid argument #1 to 'f' (...)`), sentinels such as `simd_json.null`.
+- Where the module does what a `@std/*` API does, add a scenario that runs both and compares them (the pattern of
+  neoc's feature 030, which compares with Lute), so the conversion stays exact.
+- Binary results are checked as a `buffer` (`Then I get a buffer of ...`); inputs are given as a string and as a
+  buffer.
 - Never mention the test machinery: no HTTP, request IDs, error codes, hosts or competitors (except in performance).
 - Unordered output is compared for equivalence ("Then I get JSON equivalent to …"), ordered output exactly.
 - Gherkin table cells only escape `\|`, `\\` and `\n`: put other backslashes in step text, and name inputs a cell
@@ -72,12 +76,12 @@ What neoc-module-spec gives it:
   `world.value_text()` (the value as text), `world.message()` (an error's message) or `world.outcome(...)`. State of the
   module's own steps lives in `world.state::<T>()`.
 - **Generic steps**: `When I call <luau>`, `Then I get the value <luau>` (compared in Luau, where `nil` and a null
-  sentinel differ), `Then I get nil and a message [mentioning "..."]`, `Then the call raises "..."`.
+  sentinel differ), `Then I get nil and a message [mentioning "..."]`, `Then the call raises "..."` (the raised string contains the text; use the full `invalid argument #n to 'f' (...)` wording to pin an argument error).
 - **Helpers**: `run_script(script)` runs a Luau script that requires the module, as a user's would;
   `luau_text(text)` quotes text for Luau; `fixture(name)` maps the inputs every module names (`empty text`,
   `a table that contains itself`, `data nested 200 levels deep`, `a string that is not UTF-8`); chain the module's own
   fixtures in front of it.
-- **The kit contract**: the kit runs the spec with `NEOC`, `SPEC_LIBRARY` (the built `neoc-<name>.so`),
+- **The kit contract**: the kit runs the spec with `NEOC`, `SPEC_LIBRARY` (the built library),
   `SPEC_BENCH_REPORT` (bench.json; `@kit` scenarios run only with it), `SPEC_CONFIG` (the kit.toml read) and
   `SPEC_MODULE` (the module's name). neoc-module-spec reads them and the module's name, gate and references from
   kit.toml, and fails at once, naming the `kit spec` command, when one is missing. A module's steps never read them,

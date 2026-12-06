@@ -9,7 +9,7 @@ Cargo.lock              committed: everything builds --locked
 src/lib.rs              the mlua-ir API, then neoc_module::module!(<name>, api)
 src/<file>.rs           the work: building and walking values on the raw Lua stack
 src/<file>_tests.rs     unit tests of <file>.rs, run with Luau embedded           references/coverage.md
-types/<name>.d.luau     the declarations the schema generates, committed, for luau-lsp and the release
+types/<name>.luau       the definition file the schema generates (Lute's style), committed, for luau-lsp and the release
 features/*.feature      the module's stories                                     references/spec.md
 tests/spec.rs           their steps, then neoc_module_spec::run(...)
 benches/units.rs        gungraun unit benches                                    references/performance.md
@@ -21,7 +21,7 @@ bench/workloads.lua     the inputs, defined once for bench.lua, the unit benches
 README.md, LICENSE-MIT, LICENSE-APACHE, .gitignore (target/, bench/out/)
 ```
 
-`kit doctor --strict` checks this layout and that nothing in it copies what NeoC provides (references/ci.md).
+The template's README also shows the `.luaurc` alias a user adds for `types/` (type checking) and for the library (loading). `kit doctor --strict` checks this layout and that nothing in it copies what NeoC provides (references/ci.md).
 
 ## The API is an mlua-ir module
 
@@ -50,14 +50,19 @@ neoc_module::module!(simd_json, api);
 ```
 
 `neoc_module::module!(<name>, <api>)` writes `pub fn <name>(lua) -> Table` (the module table, for unit tests and
-benches), `pub fn schema()` without the `module` feature (never in the shipped library), and with it `luaopen_<name>`
-and `neoc_module_abi`. In `cargo test --lib` it adds two tests: `types/<name>.d.luau` is what the schema generates,
+benches), `pub fn schema()` without the `module` feature (never in the shipped library), and with it the library's entry points
+(the ABI symbol neoc checks). In `cargo test --lib` it adds two tests: `types/<name>.luau` is what the schema generates,
 and every function has a ```` ```luau ```` example that runs. Write none of these yourself, and depend on neither mlua
 nor mlua-ir (mlua-ir's macros find themselves through neoc-module).
 
 - **Functions** take `lua: &Lua` first when they need the state, `mlua_ir::Bytes` for text that may not be UTF-8
   (an owned copy), `mlua_ir::Live<Reason>` for any value passed through unconverted, and return
-  `mlua::Result<Result<T, E>>`: the outer error raises (Lua itself failed), the inner is `nil, err`.
+  `mlua::Result<Result<T, E>>`: the outer error raises (Lua itself failed, or wrong usage), the inner is `nil, err`.
+  A call that waits is an `async fn` (mlua-ir's macros build it through the host); never block the thread and never
+  call mlua's async constructors (`create_async_function`, `add_async_method`) yourself.
+- **Binary data** is a `buffer`. On mlua-ir's `lute` line `Bytes` accepts `string | buffer` and `mlua_ir::Buffer`
+  returns one, declared `buffer`, as Lute's `@std/crypto` does; text that is only text stays a string (JSON text from
+  `encode` is a string). Until then `Bytes` accepts and returns strings only.
 - **Errors** are enums deriving `thiserror::Error`, `Serialize` and `mlua_ir::LuaError` with
   `#[serde(tag = "kind", rename_all = "snake_case")]`; a script gets `{ kind, …fields, message, op }`.
 - **Values with no fixed shape** are `mlua_ir::unknown_reason!` types (`Unknown`/`Live`) that say why.
@@ -65,7 +70,8 @@ nor mlua-ir (mlua-ir's macros find themselves through neoc-module).
   `Shape`, so nothing is left for coverage to miss.
 - **Every function has a ```luau example** in its doc comment; `module!`'s test runs them all.
 - After an API change: `NEOC_REGENERATE=1 cargo test --no-default-features --lib`, and commit
-  `types/<name>.d.luau`.
+  `types/<name>.luau`: one Lute-style definition file (stub functions, `export type` short names, `return` the table),
+  so luau-lsp types `require` through the same alias the script uses. `.d.ts` is not generated for the module.
 
 ## Bulk data stays off mlua's conversions
 
@@ -91,19 +97,24 @@ per call as a module linked into neoc; what costs is conversion code.
 
 ## Conventions
 
-- **One name.** The `[lib]` name, `luaopen_<name>`, `require("<name>")`, kit.toml's `name` and the grant are one
-  identifier. Import the wrapped crate under another name if it clashes (`simd = { package = "simd-json" }`). The
-  installed file is `neoc-<name>.so`, found by `LUA_CPATH=/install/neoc-?.so`.
+- **One name.** The `[lib]` name, kit.toml's `name` and the grant are one identifier, with no `@` and never `neoc`,
+  `lute`, `std` or `batteries` (reserved). Import the wrapped crate under another name if it clashes
+  (`simd = { package = "simd-json" }`). The user reaches the library through an alias of their own; the grant is the
+  name, never the alias.
+- **Say what the grant trusts.** The README names what a script can do once granted the module (decision 031: one
+  grant per module, no narrower).
 - **Pins.** Only `neoc-module` and `neoc-module-spec`, at the NeoC version the kit is, plus gungraun at the kit's
   runner version (0.20.1) and cucumber 0.23 (neoc-module-spec's).
-- **Errors.** A wrong argument raises (mlua-ir's argument check: "expected a string, got 42"). Content the module
-  cannot convert returns `nil, err`. mlua-ir passes a missing argument as `nil`.
+- **Errors.** Wrong usage raises a string in Luau's wording with the caller's location
+  (`invalid argument #1 to 'decode' (string expected, got 42)`, mlua-ir's detail inside the parentheses); content the
+  module cannot convert returns a typed `nil, err`. mlua-ir passes a missing argument as `nil`. This is neoc's model
+  for `@neoc/*` and third-party modules (decision 034); do not raise plain strings for content, as `@lute/*` does.
 - **Limits.** Nest at most `neoc_module::MAX_DEPTH` (127, neoc's own limit and what serde_json reads back) in both
   directions, and bound anything a caller can make large; a table that contains itself must fail, not overflow. With
   the depth bounded the stack never reaches Luau's limit: grow it with `lua_checkstack` and `debug_assert!` the result
   rather than writing an error branch nothing can take.
 - **Arrays.** Decoded arrays carry the metatable neoc publishes in the registry (`neoc_module::push_array_metatable`
   inside `exec_raw`; `neoc_module::ARRAY_METATABLE` is its key, and the neoc of the pinned version always publishes it),
-  so an empty one round-trips as `[]`; an encoder writes an empty table with it as an array and any other empty table
+  so an empty one round-trips as `[]` (where the module overlaps `@std/json`, convert exactly to Lute's representation); an encoder writes an empty table with it as an array and any other empty table
   as `{}` (the serde bridge does both). Unit tests and unit benches use `neoc_module::testing::lua()`, which publishes
   the marker as neoc does.

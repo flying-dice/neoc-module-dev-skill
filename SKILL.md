@@ -168,10 +168,12 @@ workflow input, a convention, a gate, a DRY rule) or turns up something the next
 measured cost, a fix that took a while to find), update the skill in the same piece of work:
 
 1. Edit it in [flying-dice/neoc-module-dev-skill](https://github.com/flying-dice/neoc-module-dev-skill), never inside a
-   module's `.agents/skills/neoc-module-dev` submodule.
+   module's `.agents/skills/neoc-module-dev` submodule. Like the module repositories, it takes changes on GitLab
+   ([flying-dice/nc/neoc-module-dev-skill](https://gitlab.beluga-sirius.ts.net/flying-dice/nc/neoc-module-dev-skill)),
+   and GitHub receives them from GitLab's mirror.
 2. Keep it to what has been run: every command must work in the published kit, and every number must come from a
    measurement.
-3. Push to `main`, then bump the submodule in the module repository you are working in
-   (`git submodule update --remote .agents/skills/neoc-module-dev`) and commit the new pin with your change. When the
-   change is to how every module is laid out, change the template (neoc-module-template) and the kit's DRY rules in
-   NeoC with it.
+3. Merge it to `main` through a GitLab merge request, never a GitHub push or pull request, then bump the submodule in
+   the module repository you are working in (`git submodule update --remote .agents/skills/neoc-module-dev`) and commit
+   the new pin with your change. When the change is to how every module is laid out, change the template
+   (neoc-module-template) and the kit's DRY rules in NeoC with it.
